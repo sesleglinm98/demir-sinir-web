@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Demir Sınır</title>
+<meta name="description" content="Savaş ve ekonomi oyununun tarayıcıda oynanan deneme sürümü.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Demir Sınır (deneme)">
+<meta property="og:description" content="Ülkeni kur, ordularını haritada sürükle, sınırını koru. Tarayıcıda, kurulum yok.">
+<meta property="og:image" content="https://sesleglinm98.github.io/demir-sinir-web/paylasim.jpg">
+<meta name="theme-color" content="#0b1118">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="uygulama.webmanifest">
+<link rel="icon" href="simge-192.png">
+<link rel="apple-touch-icon" href="simge-192.png">
+
+<style>
+@font-face { font-family: Barlow; src: url(barlow.ttf); }
+:root { --koyu: #0b1118; --yazi: #f2f5f7; --altin: #f0ab35; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--koyu); color: var(--yazi);
+	font: 17px/1.45 system-ui, sans-serif; overscroll-behavior: none; -webkit-user-select: none; user-select: none;
+	-webkit-touch-callout: none; }
+canvas { display: block; touch-action: none; }
+canvas:focus { outline: none; }
+#kapak { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: safe center;
+	gap: 14px; padding: 16px clamp(20px, 6vw, 110px); overflow: auto;
+	background: linear-gradient(90deg, #0b1118f2, #0b1118b3 45%, #0b111800 80%), url(arka.jpg) right center / cover; }
+#kapak h1 { margin: 0; font: clamp(52px, 17vh, 132px)/.9 Barlow, sans-serif; }
+#kapak h1::before { content: ""; display: block; width: 110px; height: 5px; margin-bottom: 14px; background: var(--altin); }
+#kapak p { margin: 0; max-width: 30em; }
+#oyna { min-width: 260px; min-height: 60px; padding: 8px 30px; border: 0; border-bottom: 5px solid #a96a12; border-radius: 14px;
+	background: linear-gradient(#ffd071, var(--altin)); color: #241a08; font: 28px Barlow, sans-serif; cursor: pointer; }
+#oyna:disabled { background: #3a4957; border-color: #26323d; color: #dbe3ea; cursor: default; }
+#oyna:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+#cubuk { width: 260px; height: 8px; border-radius: 4px; overflow: hidden; background: #26323d; }
+#cubuk div { height: 100%; width: 0; background: var(--altin); }
+.kucuk { font-size: 15px; color: #c5d0d9; }
+#surum { position: absolute; right: 14px; bottom: 8px; padding: 2px 8px; border-radius: 6px; background: #0b1118b3; }
+#cevir { display: none; position: fixed; inset: 0; align-items: center; justify-content: center; padding: 24px;
+	background: var(--koyu); font-size: 22px; text-align: center; }
+@media (orientation: portrait) and (pointer: coarse) { body.oyunda #cevir { display: flex; } }
+@media (orientation: portrait) { #kapak { background: linear-gradient(#0b1118d9, #0b1118a6), url(arka.jpg) 82% center / cover; } }
+@media (max-height: 420px) { #kapak { gap: 9px; } .kucuk { font-size: 14px; } }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Tarayıcın bu oyunu açamıyor.</canvas>
+
+<main id="kapak">
+	<h1>DEMİR<br>SINIR</h1>
+	<p>Ülkeni kur, ordularını haritada sürükle, sınırını koru. Oyun bu tarayıcıda kendiliğinden kaydedilir.</p>
+	<button id="oyna" disabled>Yükleniyor</button>
+	<div id="cubuk"><div></div></div>
+	<p class="kucuk" id="kontrol"></p>
+	<p class="kucuk" id="iphone" hidden>iPhone'da tam ekran için: Paylaş, ardından "Ana Ekrana Ekle".</p>
+	<p class="kucuk" id="surum">Sürüm 0.10 · 28.12.2026</p>
+	<noscript>Oyun için tarayıcıda JavaScript açık olmalı.</noscript>
+</main>
+<div id="cevir">Oynamak için telefonu yan çevir.</div>
+
+<script src="index.js"></script>
+<script>
+(function () {
+	const AYAR = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":39502744,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+	const $ = (kimlik) => document.getElementById(kimlik);
+	const oyna = $('oyna'), dolgu = $('cubuk').firstElementChild;
+	const dokunmatik = matchMedia('(pointer: coarse)').matches;
+	const iphone = /iPhone|iPod/.test(navigator.userAgent);
+
+	$('kontrol').textContent = dokunmatik
+		? 'Birliğini tutup komşu ile sürükle: saldırır ya da taşınır. İki parmakla yakınlaştır.'
+		: 'Birliğini fareyle tutup komşu ile sürükle: saldırır ya da taşınır. Tekerlekle yakınlaştır, Esc ile geri dön.';
+	$('iphone').hidden = !iphone || navigator.standalone === true;
+
+	function hata(e) {
+		console.error(e);
+		$('kapak').hidden = false;
+		document.body.classList.remove('oyunda');
+		$('cubuk').hidden = true;
+		oyna.textContent = 'Yeniden dene';
+		oyna.disabled = false;
+		oyna.onclick = () => location.reload();
+		$('kontrol').textContent = 'Oyun açılamadı. ' + (e && e.message ? e.message : e || '');
+	}
+
+	const eksik = Engine.getMissingFeatures({ threads: false });
+	if (eksik.length) {
+		hata(new Error('Tarayıcıda eksik olan: ' + eksik.join(', ')));
+		return;
+	}
+
+	const paket = AYAR.mainPack || AYAR.executable + '.pck';
+	const motor = new Engine(Object.assign({}, AYAR, {
+		onProgress(simdi, toplam) {
+			if (toplam > 0) {
+				dolgu.style.width = Math.min(100, 100 * simdi / toplam) + '%';
+			}
+		},
+	}));
+
+	// Oyun kapak açıkken iner; "Oyna"ya basınca başlar (tam ekran ve ileride ses için dokunma gerekir).
+	Promise.all([motor.init(AYAR.executable), motor.preloadFile(paket, paket)]).then(() => {
+		$('cubuk').hidden = true;
+		oyna.textContent = 'Oyna';
+		oyna.disabled = false;
+		oyna.focus();
+		oyna.onclick = () => {
+			oyna.disabled = true;
+			oyna.textContent = 'Açılıyor';
+			if (dokunmatik && document.documentElement.requestFullscreen) {
+				document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+					.then(() => screen.orientation.lock('landscape')).catch(() => {});
+			}
+			motor.start({ args: ['--main-pack', paket].concat(AYAR.args || []) }).then(() => {
+				document.body.classList.add('oyunda');
+				$('kapak').hidden = true;
+				$('canvas').focus();
+			}, hata);
+		};
+	}, hata);
+}());
+</script>
+</body>
+</html>
+
